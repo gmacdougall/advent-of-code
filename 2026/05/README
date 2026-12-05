@@ -1,0 +1,14 @@
+I thought part 2 was going to be tricky today, but it was actually not too bad.
+
+I spent most of my time building a simple microwave class so I could send a string of the button instruction to it and it would change the value based upon the button pushed.
+
+Part 1 was testing all the repeated permutations of between 0 and 3 button presses to get the unique set of values which were produced.
+
+For part 2, it's an unlimited number of button presses but we have two key restrictions that keep the search space unlimited
+
+1. As provided by the rules the number can't have more than 4 digits so anything larger than 9999 can be removed.
+2. If we have tested a particular number already, we don't need to test it again as the button presses would all lead to outcomes we've already seen.
+
+This keeps the search space small and we have to test less than 10k possible numbers and the various button presses that can happen from there.
+
+Another fun problem!
