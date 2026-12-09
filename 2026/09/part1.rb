@@ -18,8 +18,7 @@ class Node
     @@all[[x, y]] = self
   end
 
-  attr_reader :x, :y
-  attr_accessor :type
+  attr_reader :x, :y, :type
 
   def self.all = @@all
   def self.reset = @@all = {}
@@ -63,18 +62,24 @@ class Node
     puts
   end
 
+  def type=(t)
+    @type = t
+    @can_go = nil
+  end
+
   def up = @@all[[x, y - 1]]
   def down = @@all[[x, y + 1]]
   def left = @@all[[x - 1, y]]
   def right = @@all[[x + 1, y]]
 
   def deduce_type
-    return '|' if adjacent == [up, down] || (adjacent.include?(up) && up.connects?(:down) && adjacent.include?(down) && down.connects?(:up))
-    return 'J' if adjacent == [up, left] || (adjacent.include?(up) && up.connects?(:down) && adjacent.include?(left) && left.connects?(:right))
-    return 'L' if adjacent == [up, right] || (adjacent.include?(up) && up.connects?(:down) && adjacent.include?(right) && right.connects?(:left))
-    return '7' if adjacent == [down, left] || (adjacent.include?(down) && down.connects?(:up)  && adjacent.include?(left) && left.connects?(:right))
-    return 'F' if adjacent == [down, right] || (adjacent.include?(down) && down.connects?(:up)  && adjacent.include?(right) && right.connects?(:left))
-    return '-' if adjacent == [left, right] || (adjacent.include?(left) && left.connects?(:right)  && adjacent.include?(right) && right.connects?(:left))
+    d = dirs
+    return '|' if d == [:up, :down] || (d.include?(:up) && up.connects?(:down) && d.include?(:down) && down.connects?(:up))
+    return 'J' if d == [:up, :left] || (d.include?(:up) && up.connects?(:down) && d.include?(:left) && left.connects?(:right))
+    return 'L' if d == [:up, :right] || (d.include?(:up) && up.connects?(:down) && d.include?(:right) && right.connects?(:left))
+    return '7' if d == [:down, :left] || (d.include?(:down) && down.connects?(:up) && d.include?(:left) && left.connects?(:right))
+    return 'F' if d == [:down, :right] || (d.include?(:down) && down.connects?(:up)  && d.include?(:right) && right.connects?(:left))
+    return '-' if d == [:left, :right] || (d.include?(:left) && left.connects?(:right) && d.include?(:right) && right.connects?(:left))
   end
 
   def print_time
@@ -86,7 +91,7 @@ class Node
   end
 
   def can_go
-    case type
+    @can_go ||= case type
     when '#'
       []
     when '.'
@@ -108,13 +113,17 @@ class Node
     end
   end
 
-  def adjacent
+  def dirs
     [
-      can_go&.include?(:up) && up&.can_go&.include?(:down) && up,
-      can_go&.include?(:down) && down&.can_go&.include?(:up) && down,
-      can_go&.include?(:left) && left&.can_go&.include?(:right) && left,
-      can_go&.include?(:right) && right&.can_go&.include?(:left) && right,
+      can_go&.include?(:up) && up&.can_go&.include?(:down) && :up,
+      can_go&.include?(:down) && down&.can_go&.include?(:up) && :down,
+      can_go&.include?(:left) && left&.can_go&.include?(:right) && :left,
+      can_go&.include?(:right) && right&.can_go&.include?(:left) && :right,
     ].select { it }
+  end
+
+  def adjacent
+    dirs.map { public_send(it) }
   end
 end
 
