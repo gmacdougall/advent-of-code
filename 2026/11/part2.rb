@@ -1,108 +1,61 @@
-#! /usr/bin/env ruby
-# frozen_string_literal: true
-
-def parse(fname)
-  File.read(fname).lines.map { it.strip }
-end
-
-def build_procs(input)
-  input.map do |inst|
-    case inst
-    when /acc = acc \+ (-?\d+) if acc (.) (-?\d+)$/
-      m = inst.match(/acc = acc \+ (-?\d+) if acc (.) (-?\d+)$/)
-
-      var = m[1].to_i
-      cond = m[3].to_i
-
-      if m[2] == '>'
-        -> (acc) { acc > cond ? acc + var : acc}
-      elsif m[2] == '<'
-        -> (acc) { acc < cond ? acc + var : acc}
-      end
-    when /acc = (-?\d+) - acc if acc (.) (-?\d+)$/
-      m = inst.match(/acc = (-?\d+) - acc if acc (.) (-?\d+)$/)
-
-      var = m[1].to_i
-      cond = m[3].to_i
-
-      if m[2] == '>'
-        -> (acc) { acc > cond ? var - acc : acc}
-      elsif m[2] == '<'
-        -> (acc) { acc < cond ? var - acc : acc}
-      end
-    when /acc = (-?\d+) - acc$/
-      m = inst.match(/acc = (-?\d+) - acc/)
-
-      var = m[1].to_i
-
-      -> (acc) { var - acc }
-    when /acc = acc \+ (-?\d+)$/
-      m = inst.match(/acc = acc \+ (-?\d+)/)
-
-      var = m[1].to_i
-
-      -> (acc) { acc + var }
+def filter_range(range, op, comp, backwards = true)
+  unless backwards
+    if op == '<'
+      op = '>'
+      comp -= 1
     else
-      raise inst
+      op = '<'
+      comp += 1
     end
   end
-end
 
-def part1(procs, acc = 2026)
-  procs.each do |proc|
-    result = proc.call(acc)
-    acc = result
-  end
-  acc
+  a, b = range.minmax.map { |i| i.send(op, comp) }
+  return range if a && b
+  return nil if !a && !b
+  a ? range.begin..(comp - 1) : (comp + 1)..range.end
 end
 
 def part2(input)
-  procs = build_procs(input)
+  ranges = [2026..2026]
+  input.lines.reverse_each do |inst|
+    inst = inst.split('= ').last
+    inst, cond = inst.split ' if '
 
-  possibilities = Set.new([2026])
-  input.reverse.each_with_index do |inst, idx|
-    puts "Size: #{possibilities.size}, idx: #{idx + 1} of #{input.size}"
-    case inst
-    when /acc = acc \+ (-?\d+) if acc (.) (-?\d+)$/
-      m = inst.match(/acc = acc \+ (-?\d+) if acc (.) (-?\d+)$/)
-      new_possibilities = possibilities + possibilities.map do |poss|
-        poss - m[1].to_i
-      end
-    when /acc = (-?\d+) - acc if acc (.) (-?\d+)$/
-      m = inst.match(/acc = (-?\d+) - acc if acc (.) (-?\d+)$/)
-      new_possibilities = possibilities + possibilities.map do |poss|
-        poss * -1 + m[1].to_i
-      end
-    when /acc = (-?\d+) - acc$/
-      m = inst.match(/acc = (-?\d+) - acc/)
-      new_possibilities = possibilities.map do |poss|
-        poss * -1 + m[1].to_i
-      end
-    when /acc = acc \+ (-?\d+)$/
-      m = inst.match(/acc = acc \+ (-?\d+)/)
-      new_possibilities = possibilities.map do |poss|
-        poss - m[1].to_i
+    if inst.start_with? 'acc +'
+      i = inst.split(' ').last.to_i
+      new_ranges = ranges.map { (it.min - i)..(it.max - i) }
+    else
+      i = inst.split(' ').first.to_i
+      new_ranges = ranges.map { (i - it.max)..(i - it.min) }
+    end
+
+    if cond
+      _, op, comp = cond.split(' ')
+      comp = comp.to_i
+
+      new_ranges.map! { |range| filter_range(range, op, comp) }
+      ranges.map! { |range| filter_range(range, op, comp, false) }
+      ranges += new_ranges
+      ranges = ranges.compact
+      ranges.sort_by!(&:min)
+
+      loop do
+        merge_idx = ranges.each_cons(2).find_index do |a, b|
+          a.overlap?(b) || a.max + 1 == b.min
+        end
+        if merge_idx
+          merge = ranges[merge_idx, 2]
+          ranges[merge_idx, 2] = Range.new(*merge.flat_map(&:minmax).minmax)
+        else
+          break
+        end
       end
     else
-      raise inst
+      ranges = new_ranges
     end
-    new_possibilities = new_possibilities.to_set
-    new_possibilities.select! do |poss|
-      possibilities.include?(procs[-(idx + 1)].call(poss))
-    end
-    possibilities = new_possibilities
   end
-  possibilities.size
+
+  ranges.sum(&:size)
 end
 
-if File.exist?('input')
-  #puts "Part 2: #{part2(parse('input'))}"
-end
-
-require 'minitest/autorun'
-
-class MyTest < Minitest::Test
-  def test_part2
-    assert_equal(40, part2(parse('sample')))
-  end
-end
+puts part2(File.read('input'))
